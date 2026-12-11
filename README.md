@@ -228,7 +228,7 @@ claude mcp remove kansas-weather
 
 ## AI Usage
 
-I used two AI tools on this project. I reviewed, tested, and committed every change myself.
+I used AI tools on this project. I reviewed, tested, and committed every change myself.
 
 **Claude Code: implementation and tests.** For each milestone, I gave Claude Code the requirements. It read the existing files and implemented the feature:
 
