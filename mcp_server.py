@@ -6,11 +6,14 @@ weather service. Run `python mcp_server.py` to serve it over stdio.
 
 import asyncio
 from datetime import date
-from typing import Annotated, Literal, TypedDict
+from typing import Annotated, Literal
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 from pydantic import Field
+# Pydantic (used by FastMCP for the output schema) requires typing_extensions.TypedDict
+# instead of typing.TypedDict on Python versions before 3.12.
+from typing_extensions import TypedDict
 
 from weather_service import CITY_COORDINATES
 from weather_service import compare_city_temperatures as compare_weather

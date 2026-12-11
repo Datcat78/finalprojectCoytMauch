@@ -4,3 +4,4 @@ requests
 matplotlib
 # FastMCP is part of the 1.x SDK; mcp 2.x renamed it to MCPServer.
 mcp>=1.30,<2
+typing-extensions
