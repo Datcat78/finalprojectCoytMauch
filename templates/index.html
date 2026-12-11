@@ -1,83 +1,68 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Kansas Weather Data Dashboard</title>
-    <style>
-        body { font-family: Arial, sans-serif; max-width: 1000px; margin: 2rem auto; padding: 0 1rem; }
-        form { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; margin-bottom: 1.5rem; }
-        label { display: flex; flex-direction: column; gap: 0.25rem; font-weight: bold; }
-        .error { color: #8a1c1c; background: #fdecec; border: 1px solid #e3a5a5; padding: 0.75rem; }
-        table { border-collapse: collapse; margin-bottom: 1rem; }
-        th, td { border: 1px solid #ccc; padding: 0.5rem 1rem; text-align: left; }
-        img { max-width: 100%; height: auto; }
-    </style>
-</head>
-<body>
-    <h1>Kansas Weather Data Dashboard</h1>
-    <p>This dashboard lets users compare daily high temperatures in two Kansas cities.</p>
+{% extends "base.html" %}
 
-    <form method="post">
-        <label>
-            First city
-            <select name="city_a">
-                {% for city in cities %}
-                <option value="{{ city }}" {% if city == form.city_a %}selected{% endif %}>{{ city }}</option>
-                {% endfor %}
-            </select>
-        </label>
-        <label>
-            Second city
-            <select name="city_b">
-                {% for city in cities %}
-                <option value="{{ city }}" {% if city == form.city_b %}selected{% endif %}>{{ city }}</option>
-                {% endfor %}
-            </select>
-        </label>
-        <label>
-            Start date
-            <input type="date" name="start_date" value="{{ form.start_date }}" required>
-        </label>
-        <label>
-            End date
-            <input type="date" name="end_date" value="{{ form.end_date }}" required>
-        </label>
-        <label>
-            Threshold (°F)
-            <input type="number" name="threshold_f" value="{{ form.threshold_f }}" step="any" required>
-        </label>
-        <button type="submit">Compare</button>
-    </form>
+{% block content %}
+<h1>Kansas Weather Data Dashboard</h1>
+<p>This dashboard lets users compare daily high temperatures in two Kansas cities.</p>
 
-    {% if error %}
-    <p class="error">{{ error }}</p>
-    {% endif %}
-
-    {% if result %}
-    <h2>Results</h2>
-    <table>
-        <thead>
-            <tr>
-                <th>City</th>
-                <th>Qualifying days (high &ge; {{ result.threshold_label }})</th>
-                <th>Days with data</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for city, data in result.cities.items() %}
-            <tr>
-                <td>{{ city }}</td>
-                <td>{{ data.qualifying_days }}</td>
-                <td>{{ data.days_with_data }}</td>
-            </tr>
+<form method="post" class="compare-form">
+    <label>
+        First city
+        <select name="city_a">
+            {% for city in cities %}
+            <option value="{{ city }}" {% if city == form.city_a %}selected{% endif %}>{{ city }}</option>
             {% endfor %}
-        </tbody>
-    </table>
-    <p><strong>{{ result.summary }}</strong></p>
+        </select>
+    </label>
+    <label>
+        Second city
+        <select name="city_b">
+            {% for city in cities %}
+            <option value="{{ city }}" {% if city == form.city_b %}selected{% endif %}>{{ city }}</option>
+            {% endfor %}
+        </select>
+    </label>
+    <label>
+        Start date
+        <input type="date" name="start_date" value="{{ form.start_date }}" required>
+    </label>
+    <label>
+        End date
+        <input type="date" name="end_date" value="{{ form.end_date }}" required>
+    </label>
+    <label>
+        Threshold (°F)
+        <input type="number" name="threshold_f" value="{{ form.threshold_f }}" step="any" required>
+    </label>
+    <button type="submit">Compare</button>
+</form>
 
-    <img src="data:image/png;base64,{{ result.chart }}"
-         alt="Line chart of daily high temperatures for {{ result.cities | join(' and ') }} with a dashed line at {{ result.threshold_label }}">
-    {% endif %}
-</body>
-</html>
+{% if error %}
+<p class="error">{{ error }}</p>
+{% endif %}
+
+{% if result %}
+<h2>Results</h2>
+<table>
+    <thead>
+        <tr>
+            <th>City</th>
+            <th>Qualifying days (high &ge; {{ result.threshold_label }})</th>
+            <th>Days with data</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for city, data in result.cities.items() %}
+        <tr>
+            <td>{{ city }}</td>
+            <td>{{ data.qualifying_days }}</td>
+            <td>{{ data.days_with_data }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+<p><strong>{{ result.summary }}</strong></p>
+
+<img src="data:image/png;base64,{{ result.chart }}"
+     alt="Line chart of daily high temperatures for {{ result.cities | join(' and ') }} with a dashed line at {{ result.threshold_label }}">
+{% endif %}
+{% endblock %}

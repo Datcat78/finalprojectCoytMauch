@@ -1,15 +1,45 @@
 import base64
 import io
 import math
+import os
+import secrets
 from datetime import date
 
 from flask import Flask, render_template, request
 from matplotlib.dates import AutoDateLocator, ConciseDateFormatter
 from matplotlib.figure import Figure
 
+from auth import bp as auth_bp
+from db import init_db
 from weather_service import CITY_COORDINATES, WeatherServiceError, compare_city_temperatures
 
-app = Flask(__name__)
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def load_or_create_secret_key(instance_path):
+    """Reuse the key in instance/secret_key, creating a random one on first run."""
+    key_path = os.path.join(instance_path, "secret_key")
+    if os.path.exists(key_path):
+        with open(key_path, encoding="ascii") as key_file:
+            key = key_file.read().strip()
+        if key:
+            return key
+    key = secrets.token_hex(32)
+    with open(key_path, "w", encoding="ascii") as key_file:
+        key_file.write(key)
+    return key
+
+
+# Pin the instance folder next to this file so `python app.py` works from any directory.
+app = Flask(__name__, instance_path=os.path.join(BASE_DIR, "instance"))
+os.makedirs(app.instance_path, exist_ok=True)
+app.config.update(
+    SECRET_KEY=load_or_create_secret_key(app.instance_path),
+    DATABASE=os.path.join(app.instance_path, "weather.db"),
+    SESSION_COOKIE_SAMESITE="Lax",
+)
+init_db(app)
+app.register_blueprint(auth_bp)
 
 DEFAULT_FORM = {
     "city_a": "Hays",
