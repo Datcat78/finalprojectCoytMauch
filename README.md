@@ -230,17 +230,6 @@ claude mcp remove kansas-weather
 
 I used two AI tools on this project. I reviewed, tested, and committed every change myself.
 
-**ChatGPT: planning.** I used ChatGPT for step-by-step planning. I built the project as a series of small milestones and committed each one separately:
-
-1. Flask home page
-2. Open-Meteo weather service
-3. Dashboard form and chart
-4. Accounts
-5. Saved comparisons
-6. MCP tool
-7. Offline tests
-8. This README
-
 **Claude Code: implementation and tests.** For each milestone, I gave Claude Code the requirements. It read the existing files and implemented the feature:
 
 - the Flask app and templates
