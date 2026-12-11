@@ -3,14 +3,18 @@ import io
 import math
 import os
 import secrets
+import sqlite3
 from datetime import date
 
-from flask import Flask, render_template, request
+from flask import Flask, abort, flash, g, redirect, render_template, request, session, url_for
+from flask_wtf import FlaskForm
 from matplotlib.dates import AutoDateLocator, ConciseDateFormatter
 from matplotlib.figure import Figure
+from wtforms import HiddenField, SubmitField
 
+from auth import CSRF_ERROR, login_required
 from auth import bp as auth_bp
-from db import init_db
+from db import get_db, init_db
 from weather_service import CITY_COORDINATES, WeatherServiceError, compare_city_temperatures
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -107,7 +111,7 @@ def build_chart(results, threshold_f, start, end):
         ax.plot(dates, highs, marker="o", markersize=3, label=city)
 
     ax.axhline(threshold_f, color="black", linestyle="--", linewidth=1,
-               label=f"Threshold ({threshold_f:g}°F)")
+               label=f"Threshold ({format_threshold(threshold_f)}°F)")
 
     locator = AutoDateLocator()
     ax.xaxis.set_major_locator(locator)
@@ -124,45 +128,149 @@ def build_chart(results, threshold_f, start, end):
     return base64.b64encode(buffer.getvalue()).decode("ascii")
 
 
-@app.route("/", methods=["GET", "POST"])
-def index():
-    form = dict(DEFAULT_FORM)
-    error = None
-    result = None
+@app.template_filter("threshold")
+def format_threshold(value):
+    """Threshold text that converts back to exactly the same number (100.0 -> "100")."""
+    return str(int(value)) if value.is_integer() else repr(value)
 
-    if request.method == "POST":
-        form = {key: request.form.get(key, "").strip() for key in DEFAULT_FORM}
-        error, inputs = validate_form(form)
 
-        if inputs:
-            start, end, threshold_f = inputs
-            city_a, city_b = form["city_a"], form["city_b"]
-            try:
-                results = compare_city_temperatures(
-                    city_a, city_b, start.isoformat(), end.isoformat(), threshold_f
-                )
-            except WeatherServiceError as exc:
-                error = (
-                    "Weather data could not be loaded right now. "
-                    f"Please try again in a moment. (Details: {exc})"
-                )
-            except ValueError as exc:
-                error = str(exc)
-            else:
-                result = {
-                    "cities": results,
-                    "threshold_label": f"{threshold_f:g}°F",
-                    "summary": comparison_sentence(city_a, city_b, results),
-                    "chart": build_chart(results, threshold_f, start, end),
-                }
+def run_comparison(form):
+    """Validate the inputs and run the comparison.
 
+    Returns (error_message, None) or (None, result). result["inputs"] holds the
+    exact cities, dates, and threshold used for the chart, so they can be saved.
+    """
+    error, inputs = validate_form(form)
+    if error:
+        return error, None
+
+    start, end, threshold_f = inputs
+    city_a, city_b = form["city_a"], form["city_b"]
+    try:
+        results = compare_city_temperatures(
+            city_a, city_b, start.isoformat(), end.isoformat(), threshold_f
+        )
+    except WeatherServiceError as exc:
+        return (
+            "Weather data could not be loaded right now. "
+            f"Please try again in a moment. (Details: {exc})"
+        ), None
+    except ValueError as exc:
+        return str(exc), None
+
+    return None, {
+        "cities": results,
+        "threshold_label": f"{format_threshold(threshold_f)}°F",
+        "summary": comparison_sentence(city_a, city_b, results),
+        "chart": build_chart(results, threshold_f, start, end),
+        "inputs": {
+            "city_a": city_a,
+            "city_b": city_b,
+            "start_date": start.isoformat(),
+            "end_date": end.isoformat(),
+            "threshold_f": format_threshold(threshold_f),
+        },
+    }
+
+
+class SaveComparisonForm(FlaskForm):
+    city_a = HiddenField()
+    city_b = HiddenField()
+    start_date = HiddenField()
+    end_date = HiddenField()
+    threshold_f = HiddenField()
+    submit = SubmitField("Save comparison")
+
+
+def render_dashboard(form, error=None, result=None, reopened=False):
+    save_form = None
+    if result and g.user and not reopened:
+        save_form = SaveComparisonForm(formdata=None, data=result["inputs"])
     return render_template(
         "index.html",
         cities=list(CITY_COORDINATES),
         form=form,
         error=error,
         result=result,
+        save_form=save_form,
+        reopened=reopened,
     )
+
+
+@app.route("/", methods=["GET", "POST"])
+def index():
+    if request.method == "POST":
+        form = {key: request.form.get(key, "").strip() for key in DEFAULT_FORM}
+        error, result = run_comparison(form)
+        return render_dashboard(form, error, result)
+    return render_dashboard(dict(DEFAULT_FORM))
+
+
+@app.route("/comparisons/save", methods=["POST"])
+@login_required
+def save_comparison():
+    save_form = SaveComparisonForm()
+    if not save_form.validate_on_submit():
+        flash(CSRF_ERROR, "error")
+        return redirect(url_for("index"))
+
+    # Re-check the submitted values; hidden fields can be edited in the browser.
+    form = {key: (save_form[key].data or "").strip() for key in DEFAULT_FORM}
+    error, inputs = validate_form(form)
+    if error:
+        flash(f"That comparison couldn't be saved. {error}", "error")
+        return redirect(url_for("index"))
+
+    start, end, threshold_f = inputs
+    db = get_db()
+    try:
+        db.execute(
+            "INSERT INTO saved_comparisons"
+            " (user_id, city_a, city_b, start_date, end_date, threshold_f)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            (session["user_id"], form["city_a"], form["city_b"],
+             start.isoformat(), end.isoformat(), threshold_f),
+        )
+        db.commit()
+    except sqlite3.IntegrityError:
+        flash("You've already saved that comparison.", "success")
+    else:
+        flash("Comparison saved.", "success")
+    return redirect(url_for("my_comparisons"))
+
+
+@app.route("/comparisons")
+@login_required
+def my_comparisons():
+    comparisons = get_db().execute(
+        "SELECT id, city_a, city_b, start_date, end_date, threshold_f"
+        " FROM saved_comparisons WHERE user_id = ? ORDER BY id DESC",
+        (session["user_id"],),
+    ).fetchall()
+    return render_template("my_comparisons.html", comparisons=comparisons)
+
+
+@app.route("/comparisons/<int:comparison_id>")
+@login_required
+def reopen_comparison(comparison_id):
+    # Matching on user_id too means other users' comparisons look like they don't exist.
+    saved = get_db().execute(
+        "SELECT city_a, city_b, start_date, end_date, threshold_f"
+        " FROM saved_comparisons WHERE id = ? AND user_id = ?",
+        (comparison_id, session["user_id"]),
+    ).fetchone()
+    if saved is None:
+        abort(404)
+
+    form = {
+        "city_a": saved["city_a"],
+        "city_b": saved["city_b"],
+        "start_date": saved["start_date"],
+        "end_date": saved["end_date"],
+        "threshold_f": format_threshold(saved["threshold_f"]),
+    }
+    error, result = run_comparison(form)
+    return render_dashboard(form, error, result, reopened=True)
 
 
 if __name__ == "__main__":

@@ -15,6 +15,7 @@
         .account-form input:not([type="submit"]) { width: 300px; }
         .field-error { color: #8a1c1c; font-weight: normal; font-size: 0.9rem; }
         .hint { color: #555; font-size: 0.9rem; margin: 0; }
+        .save-form { margin-bottom: 1rem; }
         .error { color: #8a1c1c; background: #fdecec; border: 1px solid #e3a5a5; padding: 0.75rem; }
         .success { color: #1d5e20; background: #edf7ed; border: 1px solid #a8d5aa; padding: 0.75rem; }
         table { border-collapse: collapse; margin-bottom: 1rem; }
@@ -25,6 +26,9 @@
 <body>
     <nav>
         <a href="{{ url_for('index') }}">Dashboard</a>
+        {% if g.user %}
+        <a href="{{ url_for('my_comparisons') }}">My comparisons</a>
+        {% endif %}
         <div class="account">
             {% if g.user %}
             <span>Logged in as <strong>{{ g.user.username }}</strong></span>

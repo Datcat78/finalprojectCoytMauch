@@ -4,7 +4,11 @@
 <h1>Kansas Weather Data Dashboard</h1>
 <p>This dashboard lets users compare daily high temperatures in two Kansas cities.</p>
 
-<form method="post" class="compare-form">
+{% if reopened %}
+<p class="hint">Showing a comparison from <a href="{{ url_for('my_comparisons') }}">My comparisons</a>. Change the inputs below to run a new one.</p>
+{% endif %}
+
+<form method="post" action="{{ url_for('index') }}" class="compare-form">
     <label>
         First city
         <select name="city_a">
@@ -61,6 +65,13 @@
     </tbody>
 </table>
 <p><strong>{{ result.summary }}</strong></p>
+
+{% if save_form %}
+<form method="post" action="{{ url_for('save_comparison') }}" class="save-form">
+    {{ save_form.hidden_tag() }}
+    {{ save_form.submit() }}
+</form>
+{% endif %}
 
 <img src="data:image/png;base64,{{ result.chart }}"
      alt="Line chart of daily high temperatures for {{ result.cities | join(' and ') }} with a dashed line at {{ result.threshold_label }}">

@@ -1,5 +1,6 @@
 """Registration, login, and logout."""
 
+import functools
 import sqlite3
 
 from flask import Blueprint, flash, g, redirect, render_template, session, url_for
@@ -61,6 +62,17 @@ def load_logged_in_user():
         g.user = get_db().execute(
             "SELECT id, username FROM users WHERE id = ?", (user_id,)
         ).fetchone()
+
+
+def login_required(view):
+    """Send visitors to the login page instead of running the view."""
+    @functools.wraps(view)
+    def wrapped_view(**kwargs):
+        if g.user is None:
+            flash("Please log in to use saved comparisons.", "error")
+            return redirect(url_for("auth.login"))
+        return view(**kwargs)
+    return wrapped_view
 
 
 @bp.app_context_processor
