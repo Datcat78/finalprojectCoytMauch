@@ -1,79 +1,97 @@
 {% extends "base.html" %}
 
 {% block content %}
-<h1>Kansas Weather Data Dashboard</h1>
-<p>This dashboard lets users compare daily high temperatures in two Kansas cities.</p>
+<section class="page-heading">
+    <p class="eyebrow">Historical daily highs</p>
+    <h1>Kansas Weather Data Dashboard</h1>
+    <p class="lede">This dashboard lets users compare daily high temperatures in two Kansas cities.</p>
+</section>
 
 {% if reopened %}
-<p class="hint">Showing a comparison from <a href="{{ url_for('my_comparisons') }}">My comparisons</a>. Change the inputs below to run a new one.</p>
+<p class="alert alert-info">Showing a comparison from <a href="{{ url_for('my_comparisons') }}">My comparisons</a>. Change the inputs below to run a new one.</p>
 {% endif %}
 
-<form method="post" action="{{ url_for('index') }}" class="compare-form">
-    <label>
-        First city
+<form method="post" action="{{ url_for('index') }}" class="card compare-form">
+    <label class="field">
+        <span class="field-label">First city</span>
         <select name="city_a">
             {% for city in cities %}
             <option value="{{ city }}" {% if city == form.city_a %}selected{% endif %}>{{ city }}</option>
             {% endfor %}
         </select>
     </label>
-    <label>
-        Second city
+    <label class="field">
+        <span class="field-label">Second city</span>
         <select name="city_b">
             {% for city in cities %}
             <option value="{{ city }}" {% if city == form.city_b %}selected{% endif %}>{{ city }}</option>
             {% endfor %}
         </select>
     </label>
-    <label>
-        Start date
+    <label class="field">
+        <span class="field-label">Start date</span>
         <input type="date" name="start_date" value="{{ form.start_date }}" required>
     </label>
-    <label>
-        End date
+    <label class="field">
+        <span class="field-label">End date</span>
         <input type="date" name="end_date" value="{{ form.end_date }}" required>
     </label>
-    <label>
-        Threshold (°F)
+    <label class="field">
+        <span class="field-label">Threshold (°F)</span>
         <input type="number" name="threshold_f" value="{{ form.threshold_f }}" step="any" required>
     </label>
     <button type="submit">Compare</button>
 </form>
 
 {% if error %}
-<p class="error">{{ error }}</p>
+<p class="alert alert-error" role="alert">{{ error }}</p>
 {% endif %}
 
 {% if result %}
-<h2>Results</h2>
-<table>
-    <thead>
-        <tr>
-            <th>City</th>
-            <th>Qualifying days (high &ge; {{ result.threshold_label }})</th>
-            <th>Days with data</th>
-        </tr>
-    </thead>
-    <tbody>
+<section aria-labelledby="results-heading">
+    <div class="section-header">
+        <h2 id="results-heading">Results</h2>
+        <p class="section-meta">
+            {{ result.inputs.start_date | long_date }} – {{ result.inputs.end_date | long_date }}
+            · Threshold {{ result.threshold_label }}
+        </p>
+    </div>
+
+    <div class="city-tiles">
         {% for city, data in result.cities.items() %}
-        <tr>
-            <td>{{ city }}</td>
-            <td>{{ data.qualifying_days }}</td>
-            <td>{{ data.days_with_data }}</td>
-        </tr>
+        <article class="city-tile{% if city == result.leader %} is-leader{% endif %}">
+            <div class="tile-header">
+                <h3>{{ city }}</h3>
+                {% if city == result.leader %}<span class="tile-badge">More qualifying days</span>{% endif %}
+            </div>
+            <div class="tile-body">
+                <p class="tile-number">{{ data.qualifying_days }}</p>
+                <p class="tile-caption">Qualifying days (high &ge; {{ result.threshold_label }})</p>
+                <dl class="tile-stats">
+                    <div>
+                        <dt>Days with data</dt>
+                        <dd>{{ data.days_with_data }}</dd>
+                    </div>
+                </dl>
+            </div>
+        </article>
         {% endfor %}
-    </tbody>
-</table>
-<p><strong>{{ result.summary }}</strong></p>
+    </div>
 
-{% if save_form %}
-<form method="post" action="{{ url_for('save_comparison') }}" class="save-form">
-    {{ save_form.hidden_tag() }}
-    {{ save_form.submit() }}
-</form>
-{% endif %}
+    <div class="summary-row">
+        <p class="summary-banner">{{ result.summary }}</p>
+        {% if save_form %}
+        <form method="post" action="{{ url_for('save_comparison') }}" class="save-form">
+            {{ save_form.hidden_tag() }}
+            {{ save_form.submit() }}
+        </form>
+        {% endif %}
+    </div>
 
-<img src="data:image/png;base64,{{ result.chart }}"
-     alt="Line chart of daily high temperatures for {{ result.cities | join(' and ') }} with a dashed line at {{ result.threshold_label }}">
+    <figure class="card chart-card">
+        <img src="data:image/png;base64,{{ result.chart }}"
+             alt="Line chart of daily high temperatures for {{ result.cities | join(' and ') }} with a dashed line at {{ result.threshold_label }}">
+    </figure>
+</section>
 {% endif %}
 {% endblock %}

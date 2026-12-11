@@ -3,30 +3,39 @@
 {% block title %}My comparisons | Kansas Weather Data Dashboard{% endblock %}
 
 {% block content %}
-<h1>My comparisons</h1>
+<section class="page-heading">
+    <p class="eyebrow">Saved</p>
+    <h1>My comparisons</h1>
+    <p class="lede">Reopen a saved comparison to fetch its weather data again and redraw the chart.</p>
+</section>
 
 {% if comparisons %}
-<table>
-    <thead>
-        <tr>
-            <th>Cities</th>
-            <th>Date range</th>
-            <th>Threshold</th>
-            <th></th>
-        </tr>
-    </thead>
-    <tbody>
-        {% for comparison in comparisons %}
-        <tr>
-            <td>{{ comparison.city_a }} vs. {{ comparison.city_b }}</td>
-            <td>{{ comparison.start_date }} to {{ comparison.end_date }}</td>
-            <td>{{ comparison.threshold_f | threshold }}°F</td>
-            <td><a href="{{ url_for('reopen_comparison', comparison_id=comparison.id) }}">Reopen</a></td>
-        </tr>
-        {% endfor %}
-    </tbody>
-</table>
+<div class="card table-card">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th scope="col">Cities</th>
+                <th scope="col">Date range</th>
+                <th scope="col">Threshold</th>
+                <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for comparison in comparisons %}
+            <tr>
+                <td><strong>{{ comparison.city_a }}</strong> vs. <strong>{{ comparison.city_b }}</strong></td>
+                <td>{{ comparison.start_date | long_date }} – {{ comparison.end_date | long_date }}</td>
+                <td>{{ comparison.threshold_f | threshold }}°F</td>
+                <td class="actions"><a class="button button-small button-secondary" href="{{ url_for('reopen_comparison', comparison_id=comparison.id) }}">Reopen</a></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
 {% else %}
-<p>You haven't saved any comparisons yet. Run one on the <a href="{{ url_for('index') }}">dashboard</a>, then click "Save comparison".</p>
+<div class="card empty-state">
+    <p>You haven't saved any comparisons yet. Run one on the dashboard, then click "Save comparison".</p>
+    <a class="button" href="{{ url_for('index') }}">Go to the dashboard</a>
+</div>
 {% endif %}
 {% endblock %}

@@ -4,18 +4,21 @@
 {% block title %}Log in | Kansas Weather Data Dashboard{% endblock %}
 
 {% block content %}
-<h1>Log in</h1>
+<section class="card auth-card">
+    <p class="eyebrow">Account</p>
+    <h1>Log in</h1>
 
-{% if error %}
-<p class="error">{{ error }}</p>
-{% endif %}
+    {% if error %}
+    <p class="alert alert-error" role="alert">{{ error }}</p>
+    {% endif %}
 
-<form method="post" class="account-form">
-    {{ form.hidden_tag() }}
-    {{ render_field(form.username, autocomplete="username") }}
-    {{ render_field(form.password, autocomplete="current-password") }}
-    {{ form.submit() }}
-</form>
+    <form method="post" class="account-form">
+        {{ form.hidden_tag() }}
+        {{ render_field(form.username, autocomplete="username") }}
+        {{ render_field(form.password, autocomplete="current-password") }}
+        {{ form.submit() }}
+    </form>
 
-<p>New here? <a href="{{ url_for('auth.register') }}">Create an account</a>.</p>
+    <p class="auth-switch">New here? <a href="{{ url_for('auth.register') }}">Create an account</a>.</p>
+</section>
 {% endblock %}

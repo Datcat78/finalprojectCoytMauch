@@ -8,6 +8,7 @@ from datetime import date
 
 from flask import Flask, abort, flash, g, redirect, render_template, request, session, url_for
 from flask_wtf import FlaskForm
+from matplotlib import rc_context
 from matplotlib.dates import AutoDateLocator, ConciseDateFormatter
 from matplotlib.figure import Figure
 from wtforms import HiddenField, SubmitField
@@ -99,32 +100,71 @@ def comparison_sentence(city_a, city_b, results):
     )
 
 
+ACCENT_BLUE = "#7cc8f8"
+THRESHOLD_BLUE = "#0a5f99"
+INK = "#1a1a1a"
+# Cities are black and gray; blue is saved for the threshold and qualifying zone,
+# matching the site, where blue marks the city with more qualifying days.
+CHART_LINES = ((INK, "o"), ("#8c8c8c", "s"))
+CHART_STYLE = {
+    "font.family": "sans-serif",
+    "font.sans-serif": ["Helvetica Neue", "Helvetica", "Arial", "DejaVu Sans"],
+    "font.size": 11,
+    "text.color": INK,
+    "axes.edgecolor": INK,
+    "axes.labelcolor": "#444444",
+    "axes.titlesize": 15,
+    "axes.titleweight": "bold",
+    "axes.titlelocation": "left",
+    "axes.titlepad": 12,
+    "axes.spines.top": False,
+    "axes.spines.right": False,
+    "xtick.color": "#444444",
+    "ytick.color": "#444444",
+    "legend.frameon": False,
+}
+
+
+@app.template_filter("long_date")
+def long_date(value):
+    """Format a date or "YYYY-MM-DD" string like "Jul 1, 2023"."""
+    if isinstance(value, str):
+        value = date.fromisoformat(value)
+    return f"{value:%b} {value.day}, {value.year}"
+
+
 def build_chart(results, threshold_f, start, end):
     """Plot both cities' daily highs and return the PNG as a base64 string."""
-    fig = Figure(figsize=(10, 5), layout="constrained")
-    ax = fig.subplots()
+    with rc_context(CHART_STYLE):
+        fig = Figure(figsize=(10, 4.8), layout="constrained")
+        ax = fig.subplots()
 
-    for city, data in results.items():
-        dates = [date.fromisoformat(day) for day in data["dates"]]
-        # Missing highs become NaN so Matplotlib leaves a gap instead of failing.
-        highs = [math.nan if high is None else high for high in data["daily_highs_f"]]
-        ax.plot(dates, highs, marker="o", markersize=3, label=city)
+        for (city, data), (color, marker) in zip(results.items(), CHART_LINES):
+            dates = [date.fromisoformat(day) for day in data["dates"]]
+            # Missing highs become NaN so Matplotlib leaves a gap instead of failing.
+            highs = [math.nan if high is None else high for high in data["daily_highs_f"]]
+            ax.plot(dates, highs, color=color, linewidth=2.2, marker=marker, markersize=4.5, label=city)
 
-    ax.axhline(threshold_f, color="black", linestyle="--", linewidth=1,
-               label=f"Threshold ({format_threshold(threshold_f)}°F)")
+        ax.axhline(threshold_f, color=THRESHOLD_BLUE, linestyle="--", linewidth=1.5,
+                   label=f"Threshold ({format_threshold(threshold_f)}°F)")
+        # Lightly shade everything at or above the threshold: the qualifying zone.
+        bottom, top = ax.get_ylim()
+        ax.axhspan(threshold_f, max(top, threshold_f), color=ACCENT_BLUE, alpha=0.18, linewidth=0, zorder=0)
+        ax.set_ylim(bottom, top)
 
-    locator = AutoDateLocator()
-    ax.xaxis.set_major_locator(locator)
-    # The title already shows the full date range, so hide the corner offset label.
-    ax.xaxis.set_major_formatter(ConciseDateFormatter(locator, show_offset=False))
-    ax.set_title(f"Daily High Temperatures, {start:%b %d, %Y} to {end:%b %d, %Y}")
-    ax.set_xlabel("Date")
-    ax.set_ylabel("Daily high temperature (°F)")
-    ax.grid(alpha=0.3)
-    ax.legend()
+        locator = AutoDateLocator()
+        ax.xaxis.set_major_locator(locator)
+        # The title already shows the full date range, so hide the corner offset label.
+        ax.xaxis.set_major_formatter(ConciseDateFormatter(locator, show_offset=False))
+        ax.set_title(f"Daily High Temperatures, {long_date(start)} to {long_date(end)}")
+        ax.set_xlabel("Date")
+        ax.set_ylabel("Daily high temperature (°F)")
+        ax.grid(axis="y", color="#e8e8e8", linewidth=1)
+        ax.set_axisbelow(True)
+        fig.legend(loc="outside lower center", ncol=3)
 
-    buffer = io.BytesIO()
-    fig.savefig(buffer, format="png", dpi=100)
+        buffer = io.BytesIO()
+        fig.savefig(buffer, format="png", dpi=150, facecolor="white")
     return base64.b64encode(buffer.getvalue()).decode("ascii")
 
 
@@ -158,8 +198,12 @@ def run_comparison(form):
     except ValueError as exc:
         return str(exc), None
 
+    counts = {city: data["qualifying_days"] for city, data in results.items()}
+    leader = max(counts, key=counts.get) if len(set(counts.values())) > 1 else None
+
     return None, {
         "cities": results,
+        "leader": leader,  # city with more qualifying days, or None for a tie
         "threshold_label": f"{format_threshold(threshold_f)}°F",
         "summary": comparison_sentence(city_a, city_b, results),
         "chart": build_chart(results, threshold_f, start, end),

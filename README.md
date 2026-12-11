@@ -7,10 +7,9 @@
 
 The Kansas Weather Data Dashboard is a Flask web app for comparing daily high temperatures in two Kansas cities. You pick two cities, a date range, and a temperature threshold in Fahrenheit. The app then shows:
 
-- how many **qualifying days** each city had (days whose high was **greater than or equal to** the threshold),
-- how many **days with data** each city had (days with a recorded high),
-- a sentence saying which city had more qualifying days, or that they tied, and
-- a Matplotlib line chart of both cities' daily highs with a dashed line at the threshold.
+- a tile for each city showing its number of **qualifying days** in large type (days whose high was **greater than or equal to** the threshold) and its **days with data** (days with a recorded high),
+- a summary banner saying which city had more qualifying days, or that they tied, with the leading city's tile highlighted in light blue, and
+- a Matplotlib line chart of both cities' daily highs, with a dashed line at the threshold and the area above it shaded.
 
 Anyone can run comparisons. Users who register and log in can also save comparisons and reopen them later. The same comparison is available to AI assistants through a local MCP tool.
 
@@ -40,7 +39,17 @@ Claude Code ──stdio──> mcp_server.py (FastMCP) ────┘
   - Passwords are hashed with Werkzeug.
   - The account forms and the Save button are protected with CSRF tokens from Flask-WTF.
   - Logout is a POST request.
-- **Matplotlib:** `app.py` draws the chart in memory for every comparison. The PNG is embedded straight into the page, so no image files are written.
+- **Matplotlib:** `app.py` draws the chart in memory for every comparison. The PNG is embedded straight into the page, so no image files are written. The chart is styled to match the site:
+  - the two cities are drawn as black and gray lines,
+  - the threshold is a blue dashed line, and
+  - the area above the threshold (where days qualify) is shaded light blue.
+- **Styling:** every page uses the shared header and footer from `templates/base.html`, and all styles live in one hand-written stylesheet, `static/style.css`. There's no CSS framework or CDN. The look is a black-and-white, weather-broadcast style:
+  - a black header bar,
+  - white cards,
+  - a light-blue accent, and
+  - Helvetica Neue (Macs show it; Windows shows Arial in its place).
+  
+  Light blue always marks qualifying days and the threshold. The layout stacks into one column on phones.
 - **SQLite:** `db.py` uses Python's built-in `sqlite3` module and `instance/weather.db`. On startup it creates any missing tables and keeps existing data. The two tables are:
   - `users`: id, unique username (case-insensitive), and password hash.
   - `saved_comparisons`: linked to a user ID, with the two cities, the dates, and the threshold.
@@ -57,7 +66,8 @@ Claude Code ──stdio──> mcp_server.py (FastMCP) ────┘
 | `db.py` | SQLite connection and table creation |
 | `weather_service.py` | Open-Meteo requests and day counting |
 | `mcp_server.py` | MCP server with the `compare_city_temperatures` tool |
-| `templates/` | Jinja HTML templates |
+| `templates/` | Jinja HTML templates; `base.html` holds the shared header and footer |
+| `static/style.css` | The site's stylesheet |
 | `tests/test_weather_service.py` | Offline tests for the weather service |
 | `requirements.txt` | Python dependencies |
 | `instance/` | Created on first run, Git-ignored: `secret_key` and `weather.db` |
@@ -106,7 +116,10 @@ The first start creates the `instance/` folder with a random Flask secret key (`
 
 1. The form opens with Hays, Salina, July 1–31, 2023, and 100°F filled in.
 2. Choose a first city and a second city, a start date, an end date, and a threshold.
-3. Click **Compare**. The results table, the comparison sentence, and the chart appear below the form, and your selections stay filled in.
+3. Click **Compare**. The results appear below the form, and your selections stay filled in:
+   - **City tiles:** each city's tile shows its qualifying days in large type and its days with data. The city with more qualifying days gets a light-blue header and a "More qualifying days" badge. Ties get no highlight.
+   - **Summary banner:** a black banner states which city had more qualifying days, or that they tied.
+   - **Chart:** the chart of daily highs appears below the banner.
 
 The app shows a message instead of results if both cities are the same, if the end date is before the start date, or if the Open-Meteo request fails.
 
@@ -122,12 +135,12 @@ Trying to register a username that already exists, or entering a wrong password,
 ### Save a comparison
 
 1. While logged in, run a comparison and click **Compare**.
-2. If it succeeds, a **Save comparison** button appears under the comparison sentence. Click it.
+2. If it succeeds, a **Save comparison** button appears next to the summary banner (below it on a phone). Click it.
 3. You are taken to **My comparisons**, where the new entry is listed. The app saves the exact cities, dates, and threshold used for the chart you saw. Saving the same comparison twice doesn't create a duplicate.
 
 ### Reopen a saved comparison
 
-1. Click **My comparisons** in the navigation bar. Each row shows both cities, the date range, the threshold, and a **Reopen** link.
+1. Click **My comparisons** in the navigation bar. Each row shows both cities, the date range, the threshold, and a **Reopen** button.
 2. Click **Reopen**. The app fetches the data again through the weather service using the saved inputs, and redraws the dashboard with the form filled in.
 
 Each user sees only their own saved comparisons. Opening another user's comparison by its URL returns "Not Found".
@@ -145,7 +158,7 @@ When I ran the default comparison (Hays vs. Salina, 2023-07-01 to 2023-07-31, th
 | Hays   | 3                              | 31             |
 | Salina | 5                              | 31             |
 
-The dashboard summed this up as "Salina had more qualifying days than Hays (5 vs. 3)."
+The dashboard summed this up as "Salina had more qualifying days than Hays (5 vs. 3)." With these numbers, Salina's tile is the one highlighted in light blue.
 
 ## About the Weather Data
 
@@ -239,11 +252,13 @@ I used AI tools on this project. I reviewed, tested, and committed every change 
 - saved comparisons with ownership checks
 - the FastMCP server
 - the offline `unittest` tests
+- the website's visual design: `static/style.css`, the restyled templates, and the matching chart style
 
-It also wrote this README from the project files. While it worked, Claude Code ran its own automated checks with mocked Open-Meteo data rather than the live API. Some issues it found and fixed:
+It also wrote this README from the project files. While it worked, Claude Code ran its own automated checks with mocked Open-Meteo data rather than the live API. For the redesign, it also took screenshots of the pages in a headless browser. Some issues it found and fixed:
 
 - **MCP SDK version:** version 2 of the MCP SDK no longer includes FastMCP, so it pinned `mcp>=1.30,<2`.
 - **Timeout test:** its first version could have passed even without the timeout handling, so it tightened the test.
+- **Chart colors:** the first redesign drew one city's line in blue while blue also marked the leading city's tile. It switched the city lines to black and gray so blue means the same thing everywhere.
 
 **How I checked the work myself:** I ran and tested each milestone on my own computer before committing it.
 
